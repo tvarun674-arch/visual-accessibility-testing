@@ -1,0 +1,25 @@
+name: Verify visual and accessibility checks
+on: [push, workflow_dispatch]
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install -r requirements.txt
+      - run: playwright install --with-deps chromium
+      - run: npm install axe-core
+      - run: python check.py --baseline --url "file://$PWD/demo.html"
+      - run: python check.py --url "file://$PWD/demo.html"
+      - run: python -c "from PIL import Image; assert not Image.open('diff.png').getbbox()"
+      - run: python check.py --url "file://$PWD/changed.html"
+      - run: python -c "from PIL import Image; import json; assert Image.open('diff.png').getbbox(); assert any(x['id']=='image-alt' for x in json.load(open('accessibility.json')))"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: visual-accessibility-evidence
+          path: |
+            *.png
+            accessibility.json
